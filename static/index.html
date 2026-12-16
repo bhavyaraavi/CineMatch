@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineMatch – Discover Your Next Favourite Movie</title>
+  <meta name="description" content="CineMatch is an AI-powered movie discovery and recommendation platform featuring TF-IDF Content-Based, Collaborative Filtering, Hybrid, and Mood-based recommendations." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <header id="navbar" class="navbar"></header>
+    <main id="main-content" class="main-content" aria-live="polite"></main>
+    <footer id="footer" class="footer"></footer>
+  </div>
+
+  <!-- Trailer Modal -->
+  <div id="trailer-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trailer-modal-title">
+    <div class="modal-card trailer-modal-card">
+      <div class="modal-header">
+        <h3 id="trailer-modal-title">Movie Trailer</h3>
+        <button id="close-trailer-btn" class="icon-btn" aria-label="Close trailer">&times;</button>
+      </div>
+      <div id="trailer-embed-wrap" class="trailer-embed-wrap"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="assertive"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
