@@ -86,7 +86,7 @@ async def lifespan(app_instance: FastAPI):
         rows = conn.execute(
             """
             SELECT id, tmdb_id FROM movies
-            WHERE (poster_url IS NULL OR poster_url = '')
+            WHERE (poster_url IS NULL OR poster_url = '' OR poster_url LIKE '/api/art/poster/%')
             AND tmdb_id IS NOT NULL
             """
         ).fetchall()
