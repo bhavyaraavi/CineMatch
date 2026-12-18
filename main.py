@@ -115,7 +115,7 @@ async def lifespan(app_instance: FastAPI):
                             ),
                         )
             except Exception as e:
-                print(f"Poster update failed: {e}")
+               print(f"Poster update failed: {repr(e)}")
 
     await asyncio.gather(*(update_poster(row) for row in rows))
 
