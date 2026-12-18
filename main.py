@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import asyncio
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -80,6 +81,44 @@ def _reload_recommender(app_instance: FastAPI) -> None:
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
     init_db(DB_PATH)
+
+    with get_db(DB_PATH) as conn:
+        rows = conn.execute(
+            """
+            SELECT id, tmdb_id FROM movies
+            WHERE (poster_url IS NULL OR poster_url = '')
+            AND tmdb_id IS NOT NULL
+            """
+        ).fetchall()
+
+    semaphore = asyncio.Semaphore(5)
+
+    async def update_poster(row):
+        async with semaphore:
+            try:
+                movie_id = row[0]
+                tmdb_id = row[1]
+                details = await fetch_tmdb_movie_details(int(tmdb_id))
+
+                if details and details.get("poster_url"):
+                    with get_db(DB_PATH) as conn:
+                        conn.execute(
+                            """
+                            UPDATE movies
+                            SET poster_url = ?, backdrop_url = ?
+                            WHERE id = ?
+                            """,
+                            (
+                                details["poster_url"],
+                                details["backdrop_url"],
+                                movie_id,
+                            ),
+                        )
+            except Exception as e:
+                print(f"Poster update failed: {e}")
+
+    await asyncio.gather(*(update_poster(row) for row in rows))
+
     _reload_recommender(app_instance)
     yield
 
@@ -718,66 +757,6 @@ def tmdb_status() -> Dict[str, Any]:
 async def tmdb_search(q: str = Query(..., min_length=1)) -> Dict[str, Any]:
     return await search_tmdb_movies(q)
 
-
-@app.post("/api/tmdb/import/{tmdb_id}")
-async def tmdb_import(
-    tmdb_id: int,
-    request: Request,
-    user_id: int = Depends(get_current_user_id),
-) -> Dict[str, Any]:
-    if not is_tmdb_configured():
-        raise HTTPException(
-            status_code=400,
-            detail="TMDB_API_KEY is not configured on the server.",
-        )
-    details = await fetch_tmdb_movie_details(tmdb_id)
-    if not details:
-        raise HTTPException(status_code=404, detail="Movie not found on TMDB.")
-
-    with get_db(DB_PATH) as conn:
-        existing = conn.execute("SELECT * FROM movies WHERE tmdb_id = ?", (tmdb_id,)).fetchone()
-        if existing:
-            return {"movie": deserialize_movie(existing), "imported": False}
-
-        max_id_row = conn.execute("SELECT COALESCE(MAX(id), 0) AS max_id FROM movies").fetchone()
-        new_id = int(max_id_row["max_id"]) + 1
-        conn.execute(
-            """
-            INSERT INTO movies (
-                id, tmdb_id, title, tagline, overview, genres, keywords,
-                cast_members, director, release_year, language, runtime,
-                imdb_rating, vote_count, popularity, trending_score,
-                poster_url, backdrop_url, trailer_key, moods, is_featured
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                new_id,
-                details["tmdb_id"],
-                details["title"],
-                details["tagline"],
-                details["overview"],
-                json.dumps(details["genres"]),
-                json.dumps(details["keywords"]),
-                json.dumps(details["cast_members"]),
-                details["director"],
-                details["release_year"],
-                details["language"],
-                details["runtime"],
-                details["imdb_rating"],
-                details["vote_count"],
-                details["popularity"],
-                details["trending_score"],
-                details["poster_url"],
-                details["backdrop_url"],
-                details["trailer_key"],
-                json.dumps(details["moods"]),
-                0,
-            ),
-        )
-        saved = fetch_movie_by_id(conn, new_id)
-
-    _reload_recommender(request.app)
-    return {"movie": saved, "imported": True}
 
 
 # --- SPA Catch-All Serving ---
