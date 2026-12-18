@@ -96,8 +96,8 @@ async def lifespan(app_instance: FastAPI):
     async def update_poster(row):
         async with semaphore:
             try:
-                movie_id = row[0]
-                tmdb_id = row[1]
+                movie_id = row["id"]
+                tmdb_id = row["tmdb_id"]
                 details = await fetch_tmdb_movie_details(int(tmdb_id))
 
                 if details and details.get("poster_url"):
